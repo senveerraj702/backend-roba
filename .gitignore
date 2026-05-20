@@ -1,0 +1,8 @@
+node_modules/
+.env
+uploads/
+*.pdf
+!api-docs.pdf
+coverage/
+.DS_Store
+.gemini/
