@@ -5,7 +5,7 @@ const logger = require('../utils/logger');
 
 const addKnowledge = async (robotId, type, filename, filePath, diskFilename) => {
   logger.info(`Adding knowledge for robot ${robotId}: type=${type}, filename=${filename}`);
-  let content = '';
+  let content;
 
   if (type === 'txt') {
     try {
@@ -14,7 +14,7 @@ const addKnowledge = async (robotId, type, filename, filePath, diskFilename) => 
       logger.info(`Extracted text content and deleted disk file for: ${filePath}`);
     } catch (error) {
       logger.error(`Error reading text file: ${filePath}`, error);
-      throw new Error(`Failed to read text file: ${error.message}`);
+      throw new Error(`Failed to read text file: ${error.message}`, { cause: error });
     }
   } else {
     content = `/uploads/knowledge/${diskFilename}`;

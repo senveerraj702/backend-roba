@@ -6,6 +6,7 @@ const { Server } = require('socket.io');
 const setupMqtt = require('./events/mqtt.handler');
 const setupSocket = require('./events/socket.handler');
 const setupWebRTC = require('./webrtc/signaling');
+const SocketService = require('./services/socket.service');
 const { connectDatabase } = require('./database/connection');
 const { connectMongo } = require('./database/mongo');
 
@@ -35,6 +36,8 @@ const io = new Server(server, {
 
 // Setup Socket.IO Events
 setupSocket(io);
+SocketService.init(io);
+
 
 // Setup WebRTC Signaling over Socket.IO
 setupWebRTC(io);

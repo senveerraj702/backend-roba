@@ -55,33 +55,7 @@ const setupSocket = (io) => {
       logger.info(`Client disconnected: ${socket.id}`);
     });
   });
-
-  // --- Internal Event Manager -> WebSocket Broadcasters ---
-  
-  // Forward telemetry to the specific robot room
-  eventManager.on('telemetry:update', (payload) => {
-    io.to(`robot:${payload.robotId}`).emit('telemetry:update', payload);
-  });
-
-  eventManager.on('robot:state', (payload) => {
-    io.to(`robot:${payload.robotId}`).emit('robot:state', payload);
-  });
-
-  eventManager.on('robot:connected', (payload) => {
-    io.to(`robot:${payload.robotId}`).emit('robot:connected', payload);
-  });
-
-  eventManager.on('robot:disconnected', (payload) => {
-    io.to(`robot:${payload.robotId}`).emit('robot:disconnected', payload);
-  });
-
-  eventManager.on('command:ack', (payload) => {
-    io.to(`robot:${payload.robotId}`).emit('command:ack', payload);
-  });
-
-  eventManager.on('error', (payload) => {
-    io.to(`robot:${payload.robotId}`).emit('error', payload);
-  });
 };
 
 module.exports = setupSocket;
+
