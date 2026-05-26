@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 const config = require('../config/env');
 const eventManager = require('./event.manager');
 const sessionManager = require('./session.manager');
+const { query } = require('../database/connection');
 
 const setupSocket = (io) => {
   // Middleware for Auth
@@ -12,10 +13,20 @@ const setupSocket = (io) => {
     
     const tokenStr = token.startsWith('Bearer ') ? token.split(' ')[1] : token;
 
-    jwt.verify(tokenStr, config.jwt.secret, (err, decoded) => {
+    jwt.verify(tokenStr, config.jwt.secret, async (err, decoded) => {
       if (err) return next(new Error('Authentication error'));
-      socket.user = decoded; // Contains sub (user id)
-      next();
+      
+      try {
+        const userResult = await query('SELECT id FROM users WHERE id = $1', [decoded.sub]);
+        if (userResult.rows.length === 0) {
+          return next(new Error('Authentication error'));
+        }
+        socket.user = decoded; // Contains sub (user id)
+        next();
+      } catch (dbErr) {
+        logger.error(`Database error during socket authentication: ${dbErr.message}`);
+        return next(new Error('Authentication error'));
+      }
     });
   });
 
@@ -27,14 +38,37 @@ const setupSocket = (io) => {
     // --- Client Event Listeners ---
 
     // Join a robot's room to receive its specific events
-    socket.on('subscribe:robot', (robotId) => {
-      socket.join(`robot:${robotId}`);
-      logger.info(`Socket ${socket.id} joined room robot:${robotId}`);
-      // Push the last known status immediately to the client
-      socket.emit('robot:state', { 
-        robotId, 
-        state: { status: sessionManager.getRobotStatus(robotId) } 
-      });
+    socket.on('subscribe:robot', async (robotId) => {
+      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!robotId || !uuidRegex.test(robotId)) {
+        logger.warn(`Access validation failed: Invalid robot ID format "${robotId}"`);
+        return socket.emit('error', { robotId, message: 'Invalid robot ID format' });
+      }
+
+      try {
+        const result = await query('SELECT owner_id FROM robots WHERE id = $1', [robotId]);
+        if (result.rows.length === 0) {
+          logger.warn(`Access validation failed: Robot ${robotId} not found`);
+          return socket.emit('error', { robotId, message: 'Access denied' });
+        }
+
+        const robot = result.rows[0];
+        if (robot.owner_id !== socket.user.sub) {
+          logger.warn(`Access validation failed: User ${socket.user.sub} is not the owner of robot ${robotId}`);
+          return socket.emit('error', { robotId, message: 'Access denied' });
+        }
+
+        socket.join(`robot:${robotId}`);
+        logger.info(`Socket ${socket.id} joined room robot:${robotId}`);
+        // Push the last known status immediately to the client
+        socket.emit('robot:state', { 
+          robotId, 
+          state: { status: sessionManager.getRobotStatus(robotId) } 
+        });
+      } catch (dbErr) {
+        logger.error(`Database error during robot subscription validation: ${dbErr.message}`);
+        return socket.emit('error', { robotId, message: 'Access denied' });
+      }
     });
 
     // Leave a robot's room
@@ -58,4 +92,5 @@ const setupSocket = (io) => {
 };
 
 module.exports = setupSocket;
+
 

@@ -1,5 +1,9 @@
 const SocketService = require('../src/services/socket.service');
 const eventManager = require('../src/events/event.manager');
+const setupSocket = require('../src/events/socket.handler');
+const { query } = require('../src/database/connection');
+const jwt = require('jsonwebtoken');
+const config = require('../src/config/env');
 const {
   validateRealtimePayload,
   robotConnectedSchema,
@@ -9,6 +13,10 @@ const {
   robotBatteryUpdateSchema,
   robotCommandAckSchema
 } = require('../src/validations/realtime.validation');
+
+jest.mock('../src/database/connection', () => ({
+  query: jest.fn(),
+}));
 
 // Mock socket.io server
 const mockEmit = jest.fn();
@@ -254,6 +262,155 @@ describe('Realtime Integration Tests', () => {
         status: 'failed',
         error: 'Blocked by obstacle'
       }));
+    });
+  });
+
+  describe('Socket Handler Security Validation', () => {
+    let authMiddleware;
+    let connectionCallback;
+    let mockIoHandler;
+
+    beforeEach(() => {
+      mockIoHandler = {
+        use: jest.fn((middleware) => {
+          authMiddleware = middleware;
+        }),
+        on: jest.fn((event, callback) => {
+          if (event === 'connection') {
+            connectionCallback = callback;
+          }
+        })
+      };
+      setupSocket(mockIoHandler);
+    });
+
+    describe('Authentication Middleware', () => {
+      it('should reject handshake if no token is provided', () => {
+        const mockSocket = {
+          handshake: { auth: {}, headers: {} }
+        };
+        const next = jest.fn();
+        authMiddleware(mockSocket, next);
+
+        expect(next).toHaveBeenCalledWith(expect.any(Error));
+        expect(next.mock.calls[0][0].message).toBe('Authentication error');
+      });
+
+      it('should reject handshake if token is invalid', () => {
+        const mockSocket = {
+          handshake: { auth: { token: 'Bearer invalid-token' }, headers: {} }
+        };
+        const next = jest.fn();
+        authMiddleware(mockSocket, next);
+
+        expect(next).toHaveBeenCalledWith(expect.any(Error));
+        expect(next.mock.calls[0][0].message).toBe('Authentication error');
+      });
+
+      it('should reject handshake if token is valid but user is not in database', async () => {
+        const token = jwt.sign({ sub: 'user-uuid' }, config.jwt.secret);
+        const mockSocket = {
+          handshake: { auth: { token }, headers: {} }
+        };
+        const next = jest.fn();
+        
+        query.mockResolvedValueOnce({ rows: [] }); // User not found in DB
+
+        await authMiddleware(mockSocket, next);
+
+        expect(query).toHaveBeenCalledWith('SELECT id FROM users WHERE id = $1', ['user-uuid']);
+        expect(next).toHaveBeenCalledWith(expect.any(Error));
+        expect(next.mock.calls[0][0].message).toBe('Authentication error');
+      });
+
+      it('should accept handshake and set socket.user if token is valid and user is in database', async () => {
+        const token = jwt.sign({ sub: 'user-uuid' }, config.jwt.secret);
+        const mockSocket = {
+          handshake: { auth: { token }, headers: {} }
+        };
+        const next = jest.fn();
+        
+        query.mockResolvedValueOnce({ rows: [{ id: 'user-uuid' }] }); // User exists
+
+        await authMiddleware(mockSocket, next);
+
+        expect(query).toHaveBeenCalledWith('SELECT id FROM users WHERE id = $1', ['user-uuid']);
+        expect(next).toHaveBeenCalled(); // Called with no arguments (success)
+        expect(mockSocket.user.sub).toBe('user-uuid');
+      });
+    });
+
+    describe('Room Subscription (subscribe:robot)', () => {
+      let mockSocket;
+      let registeredEvents = {};
+
+      beforeEach(() => {
+        registeredEvents = {};
+        mockSocket = {
+          id: 'socket-123',
+          user: { sub: 'user-uuid' },
+          on: jest.fn((event, callback) => {
+            registeredEvents[event] = callback;
+          }),
+          join: jest.fn(),
+          leave: jest.fn(),
+          emit: jest.fn()
+        };
+        connectionCallback(mockSocket);
+      });
+
+      it('should reject subscription if robot ID format is invalid', async () => {
+        const subscribeCallback = registeredEvents['subscribe:robot'];
+        await subscribeCallback('invalid-id');
+
+        expect(mockSocket.emit).toHaveBeenCalledWith('error', {
+          robotId: 'invalid-id',
+          message: 'Invalid robot ID format'
+        });
+        expect(mockSocket.join).not.toHaveBeenCalled();
+      });
+
+      it('should reject subscription if robot does not exist', async () => {
+        const robotId = '123e4567-e89b-12d3-a456-426614174000';
+        query.mockResolvedValueOnce({ rows: [] }); // Robot not found
+
+        const subscribeCallback = registeredEvents['subscribe:robot'];
+        await subscribeCallback(robotId);
+
+        expect(query).toHaveBeenCalledWith('SELECT owner_id FROM robots WHERE id = $1', [robotId]);
+        expect(mockSocket.emit).toHaveBeenCalledWith('error', {
+          robotId,
+          message: 'Access denied'
+        });
+        expect(mockSocket.join).not.toHaveBeenCalled();
+      });
+
+      it('should reject subscription if robot is owned by a different user', async () => {
+        const robotId = '123e4567-e89b-12d3-a456-426614174000';
+        query.mockResolvedValueOnce({ rows: [{ owner_id: 'different-user-uuid' }] }); // Different owner
+
+        const subscribeCallback = registeredEvents['subscribe:robot'];
+        await subscribeCallback(robotId);
+
+        expect(query).toHaveBeenCalledWith('SELECT owner_id FROM robots WHERE id = $1', [robotId]);
+        expect(mockSocket.emit).toHaveBeenCalledWith('error', {
+          robotId,
+          message: 'Access denied'
+        });
+        expect(mockSocket.join).not.toHaveBeenCalled();
+      });
+
+      it('should allow subscription if robot is owned by the authenticated user', async () => {
+        const robotId = '123e4567-e89b-12d3-a456-426614174000';
+        query.mockResolvedValueOnce({ rows: [{ owner_id: 'user-uuid' }] }); // Owner matches socket.user.sub
+
+        const subscribeCallback = registeredEvents['subscribe:robot'];
+        await subscribeCallback(robotId);
+
+        expect(query).toHaveBeenCalledWith('SELECT owner_id FROM robots WHERE id = $1', [robotId]);
+        expect(mockSocket.join).toHaveBeenCalledWith(`robot:${robotId}`);
+        expect(mockSocket.emit).toHaveBeenCalledWith('robot:state', expect.any(Object));
+      });
     });
   });
 });
