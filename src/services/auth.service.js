@@ -4,6 +4,15 @@ const tokenService = require('./token.service');
 const otpService = require('./otp.service');
 const logger = require('../utils/logger');
 
+/**
+ * Creates an Error with an HTTP statusCode attached.
+ */
+const createError = (message, statusCode) => {
+  const err = new Error(message);
+  err.statusCode = statusCode;
+  return err;
+};
+
 const getUserByEmail = async (email) => {
   const result = await query('SELECT * FROM users WHERE email = $1', [email]);
   return result.rows[0];
@@ -11,9 +20,9 @@ const getUserByEmail = async (email) => {
 
 const createUser = async (userData) => {
   if (await getUserByEmail(userData.email)) {
-    throw new Error('Email already taken');
+    throw createError('Email already taken', 409);
   }
-  
+
   const hashedPassword = await bcrypt.hash(userData.password, 10);
   const result = await query(
     'INSERT INTO users (email, password, name) VALUES ($1, $2, $3) RETURNING id, email, name, is_verified',
@@ -25,7 +34,7 @@ const createUser = async (userData) => {
 const loginUserWithEmailAndPassword = async (email, password) => {
   const user = await getUserByEmail(email);
   if (!user || !(await bcrypt.compare(password, user.password))) {
-    throw new Error('Incorrect email or password');
+    throw createError('Incorrect email or password', 401);
   }
   return user;
 };
@@ -45,14 +54,14 @@ const refreshAuth = async (refreshToken) => {
     await tokenService.removeToken(refreshToken);
     return tokenService.generateAuthTokens(user);
   } catch (error) {
-    throw new Error('Please authenticate', { cause: error });
+    throw createError('Please authenticate', 401);
   }
 };
 
 const requestOtp = async (email) => {
   const user = await getUserByEmail(email);
   if (!user) {
-    throw new Error('User not found');
+    throw createError('User not found', 404);
   }
   const code = await otpService.generateOtp(user.id);
   logger.info(`Generated OTP for ${email}: ${code} (Do not log this in production!)`);
@@ -62,7 +71,7 @@ const requestOtp = async (email) => {
 const verifyOtp = async (email, code) => {
   const user = await getUserByEmail(email);
   if (!user) {
-    throw new Error('User not found');
+    throw createError('User not found', 404);
   }
   await otpService.verifyOtp(user.id, code);
   return user;
