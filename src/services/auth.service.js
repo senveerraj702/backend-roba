@@ -25,7 +25,7 @@ const createUser = async (userData) => {
 
   const hashedPassword = await bcrypt.hash(userData.password, 10);
   const result = await query(
-    'INSERT INTO users (email, password, name) VALUES ($1, $2, $3) RETURNING id, email, name, is_verified',
+    'INSERT INTO users (email, password, name) VALUES ($1, $2, $3) RETURNING id, email, name, role, is_verified',
     [userData.email, hashedPassword, userData.name]
   );
   return result.rows[0];
