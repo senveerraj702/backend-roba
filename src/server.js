@@ -8,7 +8,6 @@ const setupSocket = require('./events/socket.handler');
 const setupWebRTC = require('./webrtc/signaling');
 const SocketService = require('./services/socket.service');
 const { connectDatabase } = require('./database/connection');
-const { connectMongo } = require('./database/mongo');
 
 const server = http.createServer(app);
 
@@ -16,10 +15,6 @@ const server = http.createServer(app);
 connectDatabase()
   .then(() => {
     logger.info('PostgreSQL Database initialized in server.');
-    return connectMongo();
-  })
-  .then(() => {
-    logger.info('MongoDB Database initialized in server.');
   })
   .catch((err) => {
     logger.error('Failed to initialize database on startup.', err);

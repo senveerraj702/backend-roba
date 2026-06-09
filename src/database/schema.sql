@@ -49,3 +49,42 @@ CREATE TABLE IF NOT EXISTS telemetry (
 
 -- Migrations
 ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR(50) DEFAULT 'customer';
+
+CREATE TABLE IF NOT EXISTS face_vault (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  robot_id UUID REFERENCES robots(id) ON DELETE CASCADE,
+  person_name VARCHAR(255) NOT NULL,
+  photo_url TEXT NOT NULL,
+  confidence DOUBLE PRECISION NOT NULL,
+  last_seen TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS knowledge_base (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  robot_id UUID REFERENCES robots(id) ON DELETE CASCADE,
+  type VARCHAR(50) NOT NULL CHECK (type IN ('pdf', 'txt', 'video')),
+  filename VARCHAR(255) NOT NULL,
+  content TEXT NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS integrations (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  type VARCHAR(100) NOT NULL,
+  config JSONB DEFAULT '{}'::jsonb,
+  active BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (user_id, type)
+);
+
+CREATE TABLE IF NOT EXISTS ai_logs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  robot_id UUID REFERENCES robots(id) ON DELETE CASCADE,
+  provider VARCHAR(50) NOT NULL CHECK (provider IN ('claude', 'openai')),
+  prompt TEXT NOT NULL,
+  response TEXT NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
