@@ -1,0 +1,73 @@
+{
+  "lips": {
+    "upperLipLeft": {
+      "min": 0,
+      "max": 180,
+      "current": 90
+    },
+    "upperLipRight": {
+      "min": 0,
+      "max": 180,
+      "current": 90
+    },
+    "lowerLipLeft": {
+      "min": 0,
+      "max": 180,
+      "current": 90
+    },
+    "lowerLipRight": {
+      "min": 0,
+      "max": 180,
+      "current": 90
+    },
+    "lipCornerLeft": {
+      "min": 0,
+      "max": 180,
+      "current": 90
+    },
+    "lipCornerRight": {
+      "min": 0,
+      "max": 180,
+      "current": 90
+    }
+  },
+  "mouth": {
+    "jawOpenClose": {
+      "min": 0,
+      "max": 180,
+      "current": 90
+    },
+    "tongueExtend": {
+      "min": 0,
+      "max": 180,
+      "current": 90
+    },
+    "tongueTilt": {
+      "min": 0,
+      "max": 180,
+      "current": 90
+    }
+  },
+  "eyes": {
+    "eyePan": {
+      "min": 0,
+      "max": 180,
+      "current": 59
+    },
+    "eyeTilt": {
+      "min": 0,
+      "max": 180,
+      "current": 90
+    },
+    "eyelidLeft": {
+      "min": 0,
+      "max": 180,
+      "current": 90
+    },
+    "eyelidRight": {
+      "min": 0,
+      "max": 180,
+      "current": 90
+    }
+  }
+}
