@@ -25,6 +25,10 @@ if (process.env.NODE_ENV === 'development') {
   app.use(morgan('combined'));
 }
 
+// Health Check / Root Routes
+app.get('/health', (req, res) => res.status(200).json({ status: 'healthy' }));
+app.get('/', (req, res) => res.status(200).json({ status: 'healthy', message: 'Robosa Server is running' }));
+
 // API Routes
 app.use('/api', routes);
 
