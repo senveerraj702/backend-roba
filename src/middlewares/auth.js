@@ -13,7 +13,7 @@ const auth = async (req, res, next) => {
   try {
     const decoded = jwt.verify(token, config.jwt.secret);
     
-    const result = await query('SELECT id, email, name, is_verified FROM users WHERE id = $1', [decoded.sub]);
+    const result = await query('SELECT id, email, name, role, is_verified FROM users WHERE id = $1', [decoded.sub]);
     if (result.rows.length === 0) {
       return res.status(401).json({ message: 'User not found' });
     }

@@ -1,4 +1,4 @@
-const { KnowledgeBase } = require('../models');
+const { query } = require('../database/connection');
 const fs = require('fs');
 const path = require('path');
 const logger = require('../utils/logger');
@@ -20,22 +20,29 @@ const addKnowledge = async (robotId, type, filename, filePath, diskFilename) => 
     content = `/uploads/knowledge/${diskFilename}`;
   }
 
-  return await KnowledgeBase.create({
-    robotId,
-    type,
-    filename,
-    content,
-  });
+  const result = await query(
+    'INSERT INTO knowledge_base (robot_id, type, filename, content) VALUES ($1, $2, $3, $4) RETURNING id, robot_id AS "robotId", type, filename, content, created_at AS "createdAt"',
+    [robotId, type, filename, content]
+  );
+  return result.rows[0];
 };
 
 const listKnowledge = async (robotId) => {
   logger.info(`Listing knowledge for robot ${robotId}`);
-  return await KnowledgeBase.find({ robotId });
+  const result = await query(
+    'SELECT id, robot_id AS "robotId", type, filename, content, created_at AS "createdAt" FROM knowledge_base WHERE robot_id = $1',
+    [robotId]
+  );
+  return result.rows;
 };
 
 const removeKnowledge = async (robotId, fileId) => {
   logger.info(`Removing knowledge ${fileId} for robot ${robotId}`);
-  const kb = await KnowledgeBase.findOneAndDelete({ _id: fileId, robotId });
+  const result = await query(
+    'DELETE FROM knowledge_base WHERE id = $1 AND robot_id = $2 RETURNING id, robot_id AS "robotId", type, filename, content, created_at AS "createdAt"',
+    [fileId, robotId]
+  );
+  const kb = result.rows[0];
   if (!kb) {
     return null;
   }
