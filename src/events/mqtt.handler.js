@@ -6,6 +6,11 @@ const eventManager = require('./event.manager');
 const sessionManager = require('./session.manager');
 
 const setupMqtt = () => {
+  if (!config.mqtt.enabled) {
+    console.log('MQTT disabled - skipping connection');
+    return;
+  }
+
   const client = mqtt.connect(config.mqtt.url, {
     clientId: `roba-server-${Math.random().toString(16).substr(2, 8)}`,
     clean: true,
