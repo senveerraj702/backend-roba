@@ -8,7 +8,7 @@ const envVarsSchema = Joi.object()
   .keys({
     NODE_ENV: Joi.string().valid('production', 'development', 'test').required(),
     PORT: Joi.number().default(3000),
-    MQTT_BROKER_URL: Joi.string().required().description('MQTT broker URL'),
+    MQTT_BROKER_URL: Joi.string().allow('').optional().description('MQTT broker URL'),
     ENABLE_MQTT: Joi.boolean().default(true).description('Enable MQTT bridge'),
     JWT_SECRET: Joi.string().required().description('JWT secret key'),
     JWT_REFRESH_SECRET: Joi.string().default('supersecretrefreshkey').description('JWT refresh secret key'),
@@ -39,7 +39,7 @@ module.exports = {
     url: envVars.MONGODB_URI,
   },
   mqtt: {
-    enabled: envVars.ENABLE_MQTT,
+    enabled: envVars.ENABLE_MQTT && !!envVars.MQTT_BROKER_URL,
     url: envVars.MQTT_BROKER_URL,
   },
   jwt: {
