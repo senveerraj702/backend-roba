@@ -14,7 +14,6 @@ const envVarsSchema = Joi.object()
     JWT_REFRESH_SECRET: Joi.string().default('supersecretrefreshkey').description('JWT refresh secret key'),
     DATABASE_URL: Joi.string().default('postgres://postgres:postgres@localhost:5432/roba'),
     AI_SERVICE_API_KEY: Joi.string().allow('').optional(),
-    MONGODB_URI: Joi.string().required().description('MongoDB URI'),
     SUPABASE_URL: Joi.string().allow('').optional(),
     SUPABASE_ANON_KEY: Joi.string().allow('').optional(),
     SUPABASE_DB_PASSWORD: Joi.string().allow('').optional(),
@@ -34,9 +33,6 @@ module.exports = {
   port: envVars.PORT,
   db: {
     url: envVars.DATABASE_URL,
-  },
-  mongodb: {
-    url: envVars.MONGODB_URI,
   },
   mqtt: {
     enabled: envVars.ENABLE_MQTT && !!envVars.MQTT_BROKER_URL,
