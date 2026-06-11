@@ -1,11 +1,15 @@
 const authService = require('../services/auth.service');
 const tokenService = require('../services/token.service');
+const supabaseService = require('../services/supabase.service');
+const otpService = require('../services/otp.service');
+const resendService = require('../services/resend.service');
 
 const register = async (req, res, next) => {
   try {
     const user = await authService.createUser(req.body);
-    const tokens = await tokenService.generateAuthTokens(user);
-    res.status(201).send({ user, tokens });
+    const code = await otpService.generateOtp(user.id);
+    await resendService.sendOtpEmail(user.email, code);
+    res.status(200).json({ requireOtp: true, email: user.email, message: 'Registration successful. OTP sent to email.' });
   } catch (error) {
     next(error);
   }
@@ -15,9 +19,9 @@ const login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
     const user = await authService.loginUserWithEmailAndPassword(email, password);
-    const tokens = await tokenService.generateAuthTokens(user);
-    const { password: _, ...userWithoutPassword } = user;
-    res.send({ user: userWithoutPassword, tokens });
+    const code = await otpService.generateOtp(user.id);
+    await resendService.sendOtpEmail(user.email, code);
+    res.status(200).json({ requireOtp: true, email: user.email, message: 'Password accepted. OTP sent to email.' });
   } catch (error) {
     next(error);
   }
@@ -41,10 +45,16 @@ const refreshTokens = async (req, res, next) => {
   }
 };
 
-const requestOtp = async (req, res, next) => {
+const sendOtp = async (req, res, next) => {
   try {
-    await authService.requestOtp(req.body.email);
-    res.status(204).send();
+    const { email } = req.body;
+    const user = await authService.getUserByEmail(email);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+    const code = await otpService.generateOtp(user.id);
+    await resendService.sendOtpEmail(email, code);
+    res.status(200).json({ message: 'OTP sent to email successfully.' });
   } catch (error) {
     next(error);
   }
@@ -52,9 +62,20 @@ const requestOtp = async (req, res, next) => {
 
 const verifyOtp = async (req, res, next) => {
   try {
-    const user = await authService.verifyOtp(req.body.email, req.body.code);
+    const { email, code } = req.body;
+    const user = await authService.getUserByEmail(email);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    await otpService.verifyOtp(user.id, code);
+
     const tokens = await tokenService.generateAuthTokens(user);
     const { password: _, ...userWithoutPassword } = user;
+
+    // Save login details to Supabase asynchronously
+    supabaseService.saveUserLogin(user.id, user.email, req.ip, req.headers['user-agent']).catch(() => {});
+
     res.send({ user: userWithoutPassword, tokens });
   } catch (error) {
     next(error);
@@ -70,7 +91,7 @@ module.exports = {
   login,
   logout,
   refreshTokens,
-  requestOtp,
+  sendOtp,
   verifyOtp,
   getCurrentUser,
 };

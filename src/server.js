@@ -22,8 +22,7 @@ connectDatabase()
     logger.info('MongoDB Database initialized in server.');
   })
   .catch((err) => {
-    logger.error('Failed to initialize database on startup.', err);
-    process.exit(1);
+    logger.warn('Failed to initialize database on startup. Continuing in offline/mock mode.', err);
   });
 
 // Initialize Socket.IO

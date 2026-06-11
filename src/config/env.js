@@ -15,6 +15,11 @@ const envVarsSchema = Joi.object()
     DATABASE_URL: Joi.string().default('postgres://postgres:postgres@localhost:5432/roba'),
     AI_SERVICE_API_KEY: Joi.string().allow('').optional(),
     MONGODB_URI: Joi.string().required().description('MongoDB URI'),
+    SUPABASE_URL: Joi.string().allow('').optional(),
+    SUPABASE_ANON_KEY: Joi.string().allow('').optional(),
+    SUPABASE_DB_PASSWORD: Joi.string().allow('').optional(),
+    RESEND_API_KEY: Joi.string().allow('').optional(),
+    RESEND_FROM_EMAIL: Joi.string().default('notifications@ritwikjoshi.com').description('Resend sender email'),
   })
   .unknown();
 
@@ -45,5 +50,14 @@ module.exports = {
   },
   ai: {
     apiKey: envVars.AI_SERVICE_API_KEY,
+  },
+  supabase: {
+    url: envVars.SUPABASE_URL,
+    anonKey: envVars.SUPABASE_ANON_KEY,
+    dbPassword: envVars.SUPABASE_DB_PASSWORD,
+  },
+  resend: {
+    apiKey: envVars.RESEND_API_KEY,
+    fromEmail: envVars.RESEND_FROM_EMAIL,
   },
 };
