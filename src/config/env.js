@@ -6,7 +6,7 @@ dotenv.config({ path: path.join(__dirname, '../../.env') });
 
 const envVarsSchema = Joi.object()
   .keys({
-    NODE_ENV: Joi.string().valid('production', 'development', 'test').required(),
+    NODE_ENV: Joi.string().valid('production', 'development', 'test').default('production'),
     PORT: Joi.number().default(3000),
     MQTT_BROKER_URL: Joi.string().allow('').optional().description('MQTT broker URL'),
     ENABLE_MQTT: Joi.boolean().default(true).description('Enable MQTT bridge'),
