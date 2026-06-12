@@ -47,8 +47,9 @@ app.get('/', async (req, res) => {
   }
 
   // --- MQTT ---
-  const mqttStatus = config.mqtt.enabled ? 'success' : 'failed';
-  const mqttMessage = config.mqtt.enabled
+  const mqttEnabled = config.mqtt?.enabled && !!config.mqtt?.url;
+  const mqttStatus = mqttEnabled ? 'success' : 'disabled';
+  const mqttMessage = mqttEnabled
     ? `Enabled — ${config.mqtt.url}`
     : 'Disabled (ENABLE_MQTT=false)';
 

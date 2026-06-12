@@ -36,12 +36,8 @@ SocketService.init(io);
 // Setup WebRTC Signaling over Socket.IO
 setupWebRTC(io);
 
-// Initialize MQTT Client
-if (config.mqtt.enabled) {
-  setupMqtt();
-} else {
-  logger.info('MQTT disabled via ENABLE_MQTT environment variable.');
-}
+// Initialize MQTT Client (no-op when disabled)
+setupMqtt();
 
 server.listen(config.port, () => {
   logger.info(`Server listening on port ${config.port}`);
