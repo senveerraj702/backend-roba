@@ -8,14 +8,16 @@ const envVarsSchema = Joi.object()
   .keys({
     NODE_ENV: Joi.string().valid('production', 'development', 'test').default('production'),
     PORT: Joi.number().default(3000),
-    MQTT_BROKER_URL: Joi.string().allow('').optional().default('').description('MQTT broker URL'),
-    ENABLE_MQTT: Joi.boolean().default(false).description('Enable MQTT bridge'),
-    DATABASE_URL: Joi.string().default('postgres://postgres:postgres@localhost:5432/roba'),
-    AI_SERVICE_API_KEY: Joi.string().allow('').optional(),
-    SUPABASE_URL: Joi.string().allow('').optional(),
-    SUPABASE_ANON_KEY: Joi.string().allow('').optional(),
-    RESEND_API_KEY: Joi.string().allow('').optional(),
-    RESEND_FROM_EMAIL: Joi.string().default('notifications@ritwikjoshi.com').description('Resend sender email'),
+    // === REQUIRED: these 4 must be set ===
+    DATABASE_URL: Joi.string().required().description('PostgreSQL connection string'),
+    SUPABASE_URL: Joi.string().required().description('Supabase project URL'),
+    SUPABASE_ANON_KEY: Joi.string().required().description('Supabase anon/public key'),
+    RESEND_API_KEY: Joi.string().required().description('Resend email API key'),
+    // === OPTIONAL with safe defaults ===
+    RESEND_FROM_EMAIL: Joi.string().default('notifications@ritwikjoshi.com'),
+    MQTT_BROKER_URL: Joi.string().allow('').optional().default(''),
+    ENABLE_MQTT: Joi.boolean().default(false),
+    AI_SERVICE_API_KEY: Joi.string().allow('').optional().default(''),
   })
   .unknown();
 

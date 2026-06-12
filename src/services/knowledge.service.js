@@ -2,6 +2,7 @@ const { query } = require('../database/connection');
 const fs = require('fs');
 const path = require('path');
 const logger = require('../utils/logger');
+const { baseUploadDir } = require('../utils/multer');
 
 const addKnowledge = async (robotId, type, filename, filePath, diskFilename) => {
   logger.info(`Adding knowledge for robot ${robotId}: type=${type}, filename=${filename}`);
@@ -48,7 +49,8 @@ const removeKnowledge = async (robotId, fileId) => {
   }
 
   if (kb.type !== 'txt' && kb.content) {
-    const filePath = path.join(__dirname, '../../', kb.content);
+    const relativePath = kb.content.replace(/^\/uploads\//, '');
+    const filePath = path.join(baseUploadDir, relativePath);
     try {
       if (fs.existsSync(filePath)) {
         fs.unlinkSync(filePath);

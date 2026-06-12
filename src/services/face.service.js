@@ -2,6 +2,7 @@ const { query } = require('../database/connection');
 const fs = require('fs');
 const path = require('path');
 const logger = require('../utils/logger');
+const { baseUploadDir } = require('../utils/multer');
 
 const addFace = async (robotId, personName, photoUrl, confidence) => {
   logger.info(`Adding face for robot ${robotId}: ${personName}`);
@@ -33,7 +34,9 @@ const removeFace = async (robotId, faceId) => {
   }
 
   if (face.photoUrl) {
-    const filePath = path.join(__dirname, '../../', face.photoUrl);
+    // face.photoUrl is like "/uploads/faces/filename.jpg" - strip the leading /uploads to get the sub-path
+    const relativePath = face.photoUrl.replace(/^\/uploads\//, '');
+    const filePath = path.join(baseUploadDir, relativePath);
     try {
       if (fs.existsSync(filePath)) {
         fs.unlinkSync(filePath);

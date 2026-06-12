@@ -3,7 +3,10 @@ const path = require('path');
 const { spawn } = require('child_process');
 const logger = require('../utils/logger');
 
-const CALIBRATION_FILE = path.join(__dirname, '../../src/config/calibration.json');
+const isWin = process.platform === 'win32';
+const CALIBRATION_FILE = isWin
+  ? path.join(__dirname, '../../src/config/calibration.json')
+  : '/tmp/calibration.json';
 
 // Default servo calibration profiles
 const DEFAULT_CALIBRATION = {
