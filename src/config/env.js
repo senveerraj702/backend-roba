@@ -8,8 +8,8 @@ const envVarsSchema = Joi.object()
   .keys({
     NODE_ENV: Joi.string().valid('production', 'development', 'test').default('production'),
     PORT: Joi.number().default(3000),
-    MQTT_BROKER_URL: Joi.string().allow('').optional().description('MQTT broker URL'),
-    ENABLE_MQTT: Joi.boolean().default(true).description('Enable MQTT bridge'),
+    MQTT_BROKER_URL: Joi.string().allow('').optional().default('').description('MQTT broker URL'),
+    ENABLE_MQTT: Joi.boolean().default(false).description('Enable MQTT bridge'),
     JWT_SECRET: Joi.string().required().description('JWT secret key'),
     JWT_REFRESH_SECRET: Joi.string().default('supersecretrefreshkey').description('JWT refresh secret key'),
     DATABASE_URL: Joi.string().default('postgres://postgres:postgres@localhost:5432/roba'),
