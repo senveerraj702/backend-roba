@@ -10,8 +10,6 @@ const envVarsSchema = Joi.object()
     PORT: Joi.number().default(3000),
     MQTT_BROKER_URL: Joi.string().allow('').optional().default('').description('MQTT broker URL'),
     ENABLE_MQTT: Joi.boolean().default(false).description('Enable MQTT bridge'),
-    JWT_SECRET: Joi.string().required().description('JWT secret key'),
-    JWT_REFRESH_SECRET: Joi.string().default('supersecretrefreshkey').description('JWT refresh secret key'),
     DATABASE_URL: Joi.string().default('postgres://postgres:postgres@localhost:5432/roba'),
     AI_SERVICE_API_KEY: Joi.string().allow('').optional(),
     SUPABASE_URL: Joi.string().allow('').optional(),
@@ -36,12 +34,6 @@ module.exports = {
   mqtt: {
     enabled: envVars.ENABLE_MQTT && !!envVars.MQTT_BROKER_URL,
     url: envVars.MQTT_BROKER_URL,
-  },
-  jwt: {
-    secret: envVars.JWT_SECRET,
-    refreshSecret: envVars.JWT_REFRESH_SECRET,
-    accessExpirationMinutes: 30,
-    refreshExpirationDays: 30,
   },
   ai: {
     apiKey: envVars.AI_SERVICE_API_KEY,

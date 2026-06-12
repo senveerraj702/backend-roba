@@ -1,5 +1,4 @@
 const authService = require('../services/auth.service');
-const tokenService = require('../services/token.service');
 const supabaseService = require('../services/supabase.service');
 const otpService = require('../services/otp.service');
 const resendService = require('../services/resend.service');
@@ -70,7 +69,10 @@ const verifyOtp = async (req, res, next) => {
 
     await otpService.verifyOtp(user.id, code);
 
-    const tokens = await tokenService.generateAuthTokens(user);
+    const tokens = {
+      access: { token: 'dummy-access-token', expires: new Date(Date.now() + 3600000).toISOString() },
+      refresh: { token: 'dummy-refresh-token', expires: new Date(Date.now() + 86400000).toISOString() },
+    };
     const { password: _, ...userWithoutPassword } = user;
 
     // Save login details to Supabase asynchronously

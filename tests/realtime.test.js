@@ -2,7 +2,6 @@ const SocketService = require('../src/services/socket.service');
 const eventManager = require('../src/events/event.manager');
 const setupSocket = require('../src/events/socket.handler');
 const { query } = require('../src/database/connection');
-const jwt = require('jsonwebtoken');
 const config = require('../src/config/env');
 const {
   validateRealtimePayload,
@@ -28,14 +27,25 @@ const mockIo = {
 };
 
 describe('Realtime Integration Tests', () => {
+  let originalFetch;
+
   beforeAll(() => {
     SocketService.init(mockIo);
+    originalFetch = global.fetch;
+  });
+
+  afterAll(() => {
+    global.fetch = originalFetch;
   });
 
   beforeEach(() => {
     jest.clearAllMocks();
     SocketService.deduplicationCache.clear();
     SocketService.lastBatteryState.clear();
+    config.supabase = {
+      url: 'https://xyz.supabase.co',
+      anonKey: 'anon-key-123',
+    };
   });
 
   describe('Validation Schemas', () => {
@@ -285,30 +295,39 @@ describe('Realtime Integration Tests', () => {
     });
 
     describe('Authentication Middleware', () => {
-      it('should reject handshake if no token is provided', () => {
+      it('should reject handshake if no token is provided', async () => {
         const mockSocket = {
           handshake: { auth: {}, headers: {} }
         };
         const next = jest.fn();
-        authMiddleware(mockSocket, next);
+        await authMiddleware(mockSocket, next);
 
         expect(next).toHaveBeenCalledWith(expect.any(Error));
         expect(next.mock.calls[0][0].message).toBe('Authentication error');
       });
 
-      it('should reject handshake if token is invalid', () => {
+      it('should reject handshake if token is invalid', async () => {
+        global.fetch = jest.fn().mockResolvedValueOnce({
+          ok: false,
+          status: 401
+        });
         const mockSocket = {
           handshake: { auth: { token: 'Bearer invalid-token' }, headers: {} }
         };
         const next = jest.fn();
-        authMiddleware(mockSocket, next);
+        await authMiddleware(mockSocket, next);
 
         expect(next).toHaveBeenCalledWith(expect.any(Error));
         expect(next.mock.calls[0][0].message).toBe('Authentication error');
       });
 
       it('should reject handshake if token is valid but user is not in database', async () => {
-        const token = jwt.sign({ sub: 'user-uuid' }, config.jwt.secret);
+        global.fetch = jest.fn().mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve({ id: 'user-uuid', email: 'test@example.com' })
+        });
+        const token = 'valid-token';
         const mockSocket = {
           handshake: { auth: { token }, headers: {} }
         };
@@ -324,7 +343,12 @@ describe('Realtime Integration Tests', () => {
       });
 
       it('should accept handshake and set socket.user if token is valid and user is in database', async () => {
-        const token = jwt.sign({ sub: 'user-uuid' }, config.jwt.secret);
+        global.fetch = jest.fn().mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve({ id: 'user-uuid', email: 'test@example.com' })
+        });
+        const token = 'valid-token';
         const mockSocket = {
           handshake: { auth: { token }, headers: {} }
         };

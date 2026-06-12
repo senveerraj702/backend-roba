@@ -1,5 +1,4 @@
 const logger = require('../utils/logger');
-const jwt = require('jsonwebtoken');
 const config = require('../config/env');
 const eventManager = require('./event.manager');
 const sessionManager = require('./session.manager');
@@ -7,27 +6,46 @@ const { query } = require('../database/connection');
 
 const setupSocket = (io) => {
   // Middleware for Auth
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     const token = socket.handshake.auth.token || socket.handshake.headers['authorization'];
     if (!token) return next(new Error('Authentication error'));
     
     const tokenStr = token.startsWith('Bearer ') ? token.split(' ')[1] : token;
 
-    jwt.verify(tokenStr, config.jwt.secret, async (err, decoded) => {
-      if (err) return next(new Error('Authentication error'));
-      
-      try {
-        const userResult = await query('SELECT id FROM users WHERE id = $1', [decoded.sub]);
-        if (userResult.rows.length === 0) {
-          return next(new Error('Authentication error'));
-        }
-        socket.user = decoded; // Contains sub (user id)
-        next();
-      } catch (dbErr) {
-        logger.error(`Database error during socket authentication: ${dbErr.message}`);
+    try {
+      const url = config.supabase?.url || process.env.SUPABASE_URL;
+      const anonKey = config.supabase?.anonKey || process.env.SUPABASE_ANON_KEY;
+      const cleanUrl = (url || '').replace(/\/$/, '');
+      const endpoint = `${cleanUrl}/auth/v1/user`;
+
+      const response = await fetch(endpoint, {
+        method: 'GET',
+        headers: {
+          'apikey': anonKey,
+          'Authorization': `Bearer ${tokenStr}`,
+        },
+      });
+
+      if (!response.ok) {
         return next(new Error('Authentication error'));
       }
-    });
+
+      const supabaseUser = await response.json();
+      if (!supabaseUser || !supabaseUser.id) {
+        return next(new Error('Authentication error'));
+      }
+
+      const userResult = await query('SELECT id FROM users WHERE id = $1', [supabaseUser.id]);
+      if (userResult.rows.length === 0) {
+        return next(new Error('Authentication error'));
+      }
+
+      socket.user = { sub: supabaseUser.id, email: supabaseUser.email };
+      next();
+    } catch (err) {
+      logger.error(`Error during socket authentication: ${err.message}`);
+      return next(new Error('Authentication error'));
+    }
   });
 
   io.on('connection', (socket) => {

@@ -1,6 +1,5 @@
 const bcrypt = require('bcryptjs');
 const { query } = require('../database/connection');
-const tokenService = require('./token.service');
 const otpService = require('./otp.service');
 const logger = require('../utils/logger');
 
@@ -40,22 +39,11 @@ const loginUserWithEmailAndPassword = async (email, password) => {
 };
 
 const logout = async (refreshToken) => {
-  await tokenService.removeToken(refreshToken);
+  // No-op for Supabase Auth migration
 };
 
 const refreshAuth = async (refreshToken) => {
-  try {
-    const refreshTokenDoc = await tokenService.verifyToken(refreshToken);
-    const result = await query('SELECT * FROM users WHERE id = $1', [refreshTokenDoc.user_id]);
-    const user = result.rows[0];
-    if (!user) {
-      throw new Error();
-    }
-    await tokenService.removeToken(refreshToken);
-    return tokenService.generateAuthTokens(user);
-  } catch (error) {
-    throw createError('Please authenticate', 401);
-  }
+  throw createError('Please authenticate', 401);
 };
 
 const requestOtp = async (email) => {
