@@ -27,7 +27,60 @@ if (process.env.NODE_ENV === 'development') {
 
 // Health Check / Root Routes
 app.get('/health', (req, res) => res.status(200).json({ status: 'healthy' }));
-app.get('/', (req, res) => res.status(200).json({ status: 'healthy', message: 'Robosa Server is running' }));
+
+app.get('/', async (req, res) => {
+  const config = require('./config/env');
+  const { pool } = require('./database/connection');
+
+  // --- Database ping ---
+  let dbStatus = 'loading';
+  let dbMessage = 'Checking connection...';
+  try {
+    const client = await pool.connect();
+    await client.query('SELECT 1');
+    client.release();
+    dbStatus = 'success';
+    dbMessage = 'Connected';
+  } catch (err) {
+    dbStatus = 'failed';
+    dbMessage = err.message || 'Unreachable';
+  }
+
+  // --- MQTT ---
+  const mqttStatus = config.mqtt.enabled ? 'success' : 'failed';
+  const mqttMessage = config.mqtt.enabled
+    ? `Enabled — ${config.mqtt.url}`
+    : 'Disabled (ENABLE_MQTT=false)';
+
+  // --- Supabase config present? ---
+  const supabaseStatus = config.supabase?.url && config.supabase?.anonKey ? 'success' : 'failed';
+  const supabaseMessage = supabaseStatus === 'success' ? 'Configured' : 'Missing SUPABASE_URL or SUPABASE_ANON_KEY';
+
+  // --- Resend config present? ---
+  const resendStatus = config.resend?.apiKey ? 'success' : 'failed';
+  const resendMessage = resendStatus === 'success' ? 'Configured' : 'Missing RESEND_API_KEY';
+
+  // --- Overall ---
+  const allOk = dbStatus === 'success' && supabaseStatus === 'success' && resendStatus === 'success';
+  const overallStatus = allOk ? 'success' : 'degraded';
+
+  const uptimeSeconds = Math.floor(process.uptime());
+  const uptimeStr = `${Math.floor(uptimeSeconds / 3600)}h ${Math.floor((uptimeSeconds % 3600) / 60)}m ${uptimeSeconds % 60}s`;
+
+  res.status(allOk ? 200 : 207).json({
+    status: overallStatus,
+    message: allOk ? '🟢 Robosa Server is fully operational' : '🟡 Robosa Server is running with degraded services',
+    version: process.env.npm_package_version || '1.0.0',
+    environment: config.env,
+    uptime: uptimeStr,
+    services: {
+      database: { status: dbStatus, message: dbMessage },
+      supabase:  { status: supabaseStatus,  message: supabaseMessage  },
+      resend:    { status: resendStatus,    message: resendMessage    },
+      mqtt:      { status: mqttStatus,      message: mqttMessage      },
+    },
+  });
+});
 
 // API Routes
 app.use('/api', routes);
