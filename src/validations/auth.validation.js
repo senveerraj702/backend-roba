@@ -21,7 +21,7 @@ const refreshTokens = {
   }),
 };
 
-const requestOtp = {
+const sendOtp = {
   body: Joi.object().keys({
     email: Joi.string().required().email(),
   }),
@@ -38,6 +38,6 @@ module.exports = {
   register,
   login,
   refreshTokens,
-  requestOtp,
+  sendOtp,
   verifyOtp,
 };

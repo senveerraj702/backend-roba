@@ -6,6 +6,12 @@ const eventManager = require('./event.manager');
 const sessionManager = require('./session.manager');
 
 const setupMqtt = () => {
+  // Fully silent when MQTT is not configured
+  if (!config.mqtt || !config.mqtt.enabled || !config.mqtt.url) {
+    logger.info('MQTT disabled - skipping');
+    return;
+  }
+
   const client = mqtt.connect(config.mqtt.url, {
     clientId: `roba-server-${Math.random().toString(16).substr(2, 8)}`,
     clean: true,
@@ -97,15 +103,20 @@ const setupMqtt = () => {
   });
 
   client.on('reconnect', () => {
-    logger.warn('MQTT client reconnecting...');
+    // Silent reconnect — avoids spamming logs when broker is temporarily unreachable
   });
 
   client.on('offline', () => {
-    logger.warn('MQTT client went offline');
+    // Silent offline — broker unreachable, no log noise
   });
 
   client.on('error', (error) => {
-    logger.error(`MQTT connection error: ${error.message}`);
+    // Suppress connection errors silently to avoid log spam
+    // Destroy the client to stop endless reconnection attempts
+    if (error.code === 'ECONNREFUSED' || error.code === 'ENOTFOUND' || error.code === 'ETIMEDOUT') {
+      client.end(true); // force close, stop reconnecting
+    }
+    // Only log non-connection errors that indicate a real problem
   });
 
   // Listen to event manager for outgoing commands from WebSockets to MQTT

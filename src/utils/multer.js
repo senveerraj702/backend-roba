@@ -2,9 +2,10 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 
-// Ensure upload directories exist
-const faceDir = path.join(__dirname, '../../uploads/faces');
-const knowledgeDir = path.join(__dirname, '../../uploads/knowledge');
+const isWin = process.platform === 'win32';
+const baseUploadDir = isWin ? path.join(process.cwd(), 'uploads') : '/tmp/uploads';
+const faceDir = path.join(baseUploadDir, 'faces');
+const knowledgeDir = path.join(baseUploadDir, 'knowledge');
 
 if (!fs.existsSync(faceDir)) {
   fs.mkdirSync(faceDir, { recursive: true });
@@ -41,4 +42,5 @@ const knowledgeUpload = multer({ storage: knowledgeStorage });
 module.exports = {
   faceUpload,
   knowledgeUpload,
+  baseUploadDir,
 };

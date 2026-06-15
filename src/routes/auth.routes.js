@@ -11,8 +11,8 @@ router.post('/register', authLimiter, validate(authValidation.register), authCon
 router.post('/login', authLimiter, validate(authValidation.login), authController.login);
 router.post('/logout', validate(authValidation.refreshTokens), authController.logout);
 router.post('/refresh-tokens', validate(authValidation.refreshTokens), authController.refreshTokens);
-router.post('/otp/request', authLimiter, validate(authValidation.requestOtp), authController.requestOtp);
-router.post('/otp/verify', authLimiter, validate(authValidation.verifyOtp), authController.verifyOtp);
+router.post('/send-otp', authLimiter, validate(authValidation.sendOtp), authController.sendOtp);
+router.post('/verify-otp', authLimiter, validate(authValidation.verifyOtp), authController.verifyOtp);
 
 router.get('/me', auth, authController.getCurrentUser);
 
